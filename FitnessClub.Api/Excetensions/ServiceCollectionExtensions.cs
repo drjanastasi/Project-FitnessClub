@@ -29,7 +29,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IMembershipRepository, MembershipRepository>();
         services.AddScoped<IWorkoutRepository, WorkoutRepository>();
         services.AddScoped<IClubRepository, ClubRepository>();
-        services.AddSingleton<ITrainerRepository, InMemoryTrainerRepository>();
+        services.AddScoped<ITrainerRepository, TrainerRepository>();
+        services.AddScoped<ITrainerService, TrainerService>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<IMemberService, MemberService>();
         services.AddScoped<IMembershipService, MembershipService>();

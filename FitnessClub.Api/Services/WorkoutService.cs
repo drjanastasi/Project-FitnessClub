@@ -40,7 +40,7 @@ public class WorkoutService : IWorkoutService
             MembershipId = query.MembershipId,
             ClubId = query.ClubId
         });
-        var trainerNames = _trainers.GetAll()
+        var trainerNames = (await _trainers.GetAllAsync(null))
             .ToDictionary(t => t.Id, t => $"{t.FirstName} {t.LastName}");
         var week = Enumerable.Range(1, 7).Select(i => (DayOfWeek)(i % 7));
         return week

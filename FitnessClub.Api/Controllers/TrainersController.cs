@@ -1,108 +1,85 @@
+using FitnessClub.Api.Auth;
 using FitnessClub.Api.DTOs.Trainers;
-using FitnessClub.Api.Mapping;
-using FitnessClub.Api.Repositories;
+using FitnessClub.Api.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace FitnessClub.Api.Controllers;
 
 /// <summary>
-/// Тренери фітнес-клубу.
+/// Тренери фітнес-клубу. Перегляд доступний усім, зміни — лише адміністратору.
 /// </summary>
 [ApiController]
 [Route("api/trainers")]
 [Produces("application/json")]
 public class TrainersController : ControllerBase
 {
-    private readonly ITrainerRepository _repository;
+    private readonly ITrainerService _service;
 
-    public TrainersController(ITrainerRepository repository)
+    public TrainersController(ITrainerService service)
     {
-        _repository = repository;
+        _service = service;
     }
 
     /// <summary>Отримати список тренерів з можливістю пошуку.</summary>
     /// <param name="search">Пошук за ім'ям, прізвищем або спеціалізацією.</param>
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<TrainerDto>), StatusCodes.Status200OK)]
-    public ActionResult<IEnumerable<TrainerDto>> GetAll(
-        [FromQuery] string? search)
+    public async Task<ActionResult<IEnumerable<TrainerDto>>> GetAll([FromQuery] string? search)
     {
-        var query = _repository.GetAll().AsEnumerable();
-
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(t =>
-                t.FirstName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                t.LastName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                t.Specialization.Contains(search, StringComparison.OrdinalIgnoreCase));
-        }
-
-        return Ok(query.OrderBy(t => t.Id).Select(t => t.ToDto()));
+        return Ok(await _service.GetAllAsync(search));
     }
 
     /// <summary>Отримати тренера за id.</summary>
     [HttpGet("{id:int}")]
     [ProducesResponseType(typeof(TrainerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public ActionResult<TrainerDto> GetById(int id)
+    public async Task<ActionResult<TrainerDto>> GetById(int id)
     {
-        var trainer = _repository.GetById(id);
-
-        if (trainer is null)
-            return Problem(statusCode: 404, title: $"Тренера з id={id} не знайдено.");
-
-        return Ok(trainer.ToDto());
+        return Ok(await _service.GetByIdAsync(id));
     }
 
-    /// <summary>Створити нового тренера.</summary>
+    /// <summary>Створити нового тренера (Administrator).</summary>
     [HttpPost]
+    [Authorize(Policy = Policies.AdminOnly)]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(TrainerDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public ActionResult<TrainerDto> Create([FromBody] CreateTrainerDto dto)
+    public async Task<ActionResult<TrainerDto>> Create([FromBody] CreateTrainerDto dto)
     {
-        if (_repository.EmailExists(dto.Email))
-            return Problem(statusCode: 409, title: "Тренер з таким Email вже існує.");
-
-        var created = _repository.Add(dto.ToModel());
-
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = created.Id },
-            created.ToDto());
+        var created = await _service.CreateAsync(dto);
+        return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
-    /// <summary>Повністю оновити дані тренера.</summary>
+    /// <summary>Повністю оновити дані тренера (Administrator).</summary>
     [HttpPut("{id:int}")]
+    [Authorize(Policy = Policies.AdminOnly)]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(TrainerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public ActionResult<TrainerDto> Update(int id, [FromBody] UpdateTrainerDto dto)
+    public async Task<ActionResult<TrainerDto>> Update(int id, [FromBody] UpdateTrainerDto dto)
     {
-        if (_repository.GetById(id) is null)
-            return Problem(statusCode: 404, title: $"Тренера з id={id} не знайдено.");
-
-        if (_repository.EmailExists(dto.Email, exceptId: id))
-            return Problem(statusCode: 409, title: "Тренер з таким Email вже існує.");
-
-        var updated = dto.ToModel();
-        updated.Id = id;
-
-        _repository.Update(updated);
-
-        return Ok(updated.ToDto());
+        return Ok(await _service.UpdateAsync(id, dto));
     }
 
-    /// <summary>Видалити тренера.</summary>
+    /// <summary>Видалити тренера (Administrator).</summary>
     [HttpDelete("{id:int}")]
+    [Authorize(Policy = Policies.AdminOnly)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public IActionResult Delete(int id)
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(int id)
     {
-        if (!_repository.Delete(id))
-            return Problem(statusCode: 404, title: $"Тренера з id={id} не знайдено.");
-
+        await _service.DeleteAsync(id);
         return NoContent();
     }
 }

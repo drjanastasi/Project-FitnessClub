@@ -2,7 +2,7 @@
 
 Командний наскрізний проєкт: бекенд на **.NET 8 Web API** (SQLite, Entity Framework Core, JWT) і клієнтський вебінтерфейс на **React + TypeScript** для сайту фітнес-клубу. Клієнти переглядають абонементи й розклад тренувань та записуються на заняття, а адміністратор керує цими даними.
 
-> **Етап 5** — завершення проєкту: REST API з базою даних SQLite (EF Core), Service Layer, автентифікація JWT з ролями `User` і `Administrator`, клієнтський вебінтерфейс на React. Тренери (`Trainers`) поки зберігаються в пам'яті.
+> **Етап 5** — завершення проєкту: REST API з базою даних SQLite (EF Core), Service Layer, автентифікація JWT з ролями `User` і `Administrator`, клієнтський вебінтерфейс на React. Усі ресурси, зокрема тренери (`Trainers`), зберігаються в базі даних SQLite.
 
 ---
 
@@ -215,6 +215,39 @@ Query-параметри для `GET /api/members`: `isActive`, `search` (за �
 - email унікальний (регістр не враховується, зберігається в нижньому регістрі) → дубль дає **409**;
 - клієнта, у якого є записи на тренування, видалити не можна → **409** (його можна деактивувати через `isActive: false`).
 
+### Trainers — `/api/trainers`
+
+Тренери клубу. Перегляд доступний усім, створення, зміна й видалення — лише адміністратору.
+
+| Метод  | Маршрут              | Опис                                       | Коди відповідей              |
+| ------ | -------------------- | ------------------------------------------ | ---------------------------- |
+| GET    | `/api/trainers`      | Список тренерів                            | 200                          |
+| GET    | `/api/trainers/{id}` | Один тренер                                | 200, 404                     |
+| POST   | `/api/trainers`      | Створити тренера (Administrator)           | 201, 400, 401, 403, 409      |
+| PUT    | `/api/trainers/{id}` | Повністю оновити (Administrator)           | 200, 400, 401, 403, 404, 409 |
+| DELETE | `/api/trainers/{id}` | Видалити (Administrator)                   | 204, 401, 403, 404, 409      |
+
+Query-параметри для `GET /api/trainers`: `search` (за ім'ям, прізвищем або спеціалізацією). Приклад: `GET /api/trainers?search=Йога`
+
+Приклад тіла `POST /api/trainers`:
+
+```
+{
+  "firstName": "Олена",
+  "lastName": "Коваль",
+  "email": "koval@gmail.com",
+  "phone": "+380501112233",
+  "specialization": "Пілатес",
+  "experience": 4
+}
+```
+
+**Правила:**
+
+- імена — 2–50 символів, email і телефон коректного формату, спеціалізація — 2–100 символів, досвід — від 0 до 60 років → інакше **400**;
+- email унікальний (регістр не враховується, зберігається в нижньому регістрі) → дубль дає **409**;
+- тренера, який веде тренування в розкладі, видалити не можна → **409** (спочатку потрібно видалити або перепризначити його тренування).
+
 ### Валідація та помилки
 
 - Вхідні дані приходять у **DTO** з атрибутами валідації (`[Required]`, `[StringLength]`, `[Range]`, `[RegularExpression]`). Невалідний запит автоматично отримує **400** з переліком помилок (`ValidationProblemDetails`).
@@ -241,7 +274,7 @@ Clubs 1 ──── * Workouts 1 ──── * Bookings * ──── 1 Membe
                   │ 1                                                  │ 1
                   └──────────── * MembershipWorkouts * ────────────────┘
 
-Workouts * ──── 1 Trainers   (TrainerId; Trainers поки в пам'яті, зовнішнього ключа немає)
+Trainers 1 ──── * Workouts   (TrainerId → Trainers, ON DELETE RESTRICT)
 ```
 
 **Memberships** — абонементи
@@ -262,7 +295,7 @@ Workouts * ──── 1 Trainers   (TrainerId; Trainers поки в пам'я�
 | Id              | int             | PK                                          |
 | Name            | string          | обов'язкове, ≤100                           |
 | Description     | string?         | ≤500                                        |
-| TrainerId       | int             | обов'язкове; стане FK на Trainers           |
+| TrainerId       | int             | обов'язкове, FK → Trainers, ON DELETE RESTRICT |
 | ClubId          | int             | обов'язкове, FK → Clubs, ON DELETE RESTRICT |
 | DayOfWeek       | DayOfWeek (int) | обов'язкове, індекс                         |
 | StartTime       | TimeOnly        | обов'язкове                                 |
@@ -302,6 +335,18 @@ Workouts * ──── 1 Trainers   (TrainerId; Trainers поки в пам'я�
 | IsActive     | bool     | обов'язкове                                       |
 | MembershipId | int      | обов'язкове, FK → Memberships, ON DELETE RESTRICT |
 
+**Trainers** — тренери
+
+| Поле           | Тип    | Обмеження                                         |
+| -------------- | ------ | ------------------------------------------------- |
+| Id             | int    | PK                                                |
+| FirstName      | string | обов'язкове, ≤50                                  |
+| LastName       | string | обов'язкове, ≤50                                  |
+| Email          | string | обов'язкове, ≤100, **унікальне** (нижній регістр) |
+| Phone          | string | обов'язкове, ≤20                                  |
+| Specialization | string | обов'язкове, ≤100                                 |
+| Experience     | int    | обов'язкове, роки досвіду (0–60)                  |
+
 **Bookings** — записи на тренування
 
 | Поле      | Тип           | Обмеження                                      |
@@ -322,7 +367,7 @@ Workouts * ──── 1 Trainers   (TrainerId; Trainers поки в пам'я�
 - **Member → Booking — один-до-багатьох**: у клієнта багато записів. `Restrict` — клієнта із записами видалити не можна. Активність клієнта й абонемент перевіряє `BookingService`.
 - **Membership → Member — один-до-багатьох**: в одного абонемента багато клієнтів. `Restrict` — абонемент, який використовують клієнти, видалити не можна.
 - **Membership ↔ Workout — багато-до-багатьох** через `MembershipWorkouts`: один абонемент включає кілька тренувань, одне тренування доступне в кількох абонементах. Видалення абонемента чи тренування каскадно видаляє лише рядки зв'язку.
-- **Trainer → Workout — один-до-багатьох** (підготовлено в `WorkoutConfiguration`, вмикається разом із сутністю Trainer). `Restrict` — не можна видалити тренера, у якого є тренування.
+- **Trainer → Workout — один-до-багатьох**: тренер веде багато тренувань. `Restrict` — не можна видалити тренера, у якого є тренування.
 
 Конфігурація таблиць — через **Fluent API** у `Data/Configurations/*Configuration.cs`, валідація вхідних даних — через **Data Annotations** у DTO. Початкові дані додаються через `HasData` і потрапляють у базу міграцією.
 
@@ -416,8 +461,8 @@ Data          — FitnessClubDbContext, Unit of Work, міграції
 | Шар                   | Компоненти                                                                                                                                                                                      |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Controllers           | `MembershipsController`, `WorkoutsController`, `ClubsController`, `BookingsController`, `MembersController`, `TrainersController`, `AuthController`, `UsersController`, `DiagnosticsController` |
-| Services              | `MembershipService`, `WorkoutService`, `ClubService`, `BookingService`, `MemberService`, `WorkoutScheduleValidator`, `AuthService`, `JwtTokenService`, `SystemDateTimeProvider`                 |
-| Repositories          | `MembershipRepository`, `WorkoutRepository`, `ClubRepository`, `BookingRepository`, `MemberRepository` (EF Core); `InMemoryTrainerRepository` (у пам'яті)                                       |
+| Services              | `MembershipService`, `WorkoutService`, `ClubService`, `BookingService`, `MemberService`, `TrainerService`, `WorkoutScheduleValidator`, `AuthService`, `JwtTokenService`, `SystemDateTimeProvider`                 |
+| Repositories          | `MembershipRepository`, `WorkoutRepository`, `ClubRepository`, `BookingRepository`, `MemberRepository`, `TrainerRepository` (EF Core)                                       |
 | Models / Entities     | `Membership`, `Workout`, `MembershipWorkout`, `Club`, `Booking`, `Member`, `Trainer`, `AppUser`                                                                                                 |
 | DTO                   | `DTOs/Memberships`, `DTOs/Workouts`, `DTOs/Clubs`, `DTOs/Bookings`, `DTOs/Members`, `DTOs/Trainers`, `DTOs/Auth`                                                                                |
 | Data / Infrastructure | `FitnessClubDbContext`, `UnitOfWork`, `IdentitySeeder`, `Configuraitons/`, `Migrations/`, `Extensions/`, `Middleware/`                                                                          |
@@ -435,7 +480,7 @@ Data          — FitnessClubDbContext, Unit of Work, міграції
 | `ITokenService` (`JwtTokenService`)                                                                          | **Singleton** | Без стану між запитами, лише читає налаштування JWT; ключ підпису створюється один раз |
 | `IDateTimeProvider`                                                                                          | **Singleton** | Без стану, один на весь застосунок                                                     |
 | `ICurrentUser` (`CurrentUser`)                                                                               | **Scoped**    | Читає email і роль користувача з JWT поточного запиту через `IHttpContextAccessor`     |
-| `ITrainerRepository` (у пам'яті)                                                                             | **Singleton** | Дані у списку мають жити, поки працює застосунок                                       |
+| `ITrainerRepository`, `ITrainerService`                                                                      | **Scoped**    | Працюють із DbContext, тому живуть стільки ж, скільки він                              |
 
 Правило, якого дотримано: компонент не залежить від компонента з коротшим життєвим циклом (Singleton не отримує Scoped), інакше DbContext «застряг» би між запитами. У режимі Development ASP.NET Core сам перевіряє це під час запуску.
 
@@ -445,7 +490,7 @@ Data          — FitnessClubDbContext, Unit of Work, міграції
 
 - **S** — один клас, одна відповідальність: контролер — HTTP, сервіс — бізнес-логіка, репозиторій — дані, `WorkoutScheduleValidator` — лише правила розкладу, `JwtTokenService` — лише створення токена.
 - **O** — нові правила розкладу додаються у валідатор, контролери та репозиторії при цьому не змінюються.
-- **L** — будь-яку реалізацію інтерфейсу (наприклад, `InMemoryTrainerRepository` → майбутня EF-версія) можна підставити без змін у сервісах.
+- **L** — будь-яку реалізацію інтерфейсу (наприклад, `ITrainerRepository` у тестах) можна підставити без змін у сервісах.
 - **I** — невеликі інтерфейси під конкретне завдання: `ITokenService`, `IDateTimeProvider`, `IWorkoutScheduleValidator`.
 - **D** — сервіси залежать від абстракцій (`IMembershipRepository`, `ITokenService`), а не від конкретних класів; навіть поточний час — через `IDateTimeProvider`.
 - **DRY** — назви ролей і політик — константи (`Roles`, `Policies`), спільні перевірки — в одному методі сервісу, формування помилок — в одному middleware.
@@ -517,6 +562,8 @@ Data          — FitnessClubDbContext, Unit of Work, міграції
 | `GET /api/clubs`, `GET /api/clubs/{id}`                                                               | ✅        | ✅                      | ✅            |
 | `POST/PUT/DELETE /api/clubs…`                                                                         | 401       | 403                     | ✅            |
 | `GET/POST/PUT/DELETE /api/members…`                                                                   | 401       | 403                     | ✅            |
+| `GET /api/trainers`, `GET /api/trainers/{id}`                                                         | ✅        | ✅                      | ✅            |
+| `POST/PUT/DELETE /api/trainers…`                                                                      | 401       | 403                     | ✅            |
 | `GET /api/bookings/availability`                                                                      | ✅        | ✅                      | ✅            |
 | `GET /api/bookings`, `GET /api/bookings/{id}`, `POST /api/bookings`, `POST /api/bookings/{id}/cancel` | 401       | ✅ (лише власні записи) | ✅ (усі)      |
 | `DELETE /api/bookings/{id}`                                                                           | 401       | 403                     | ✅            |
@@ -548,13 +595,13 @@ FitnessClub.Api/
 ├── Mapping/         — перетворення Model ↔ DTO
 ├── Middleware/      — логування запитів і централізована обробка помилок
 ├── Models/          — доменні сутності + AppUser (користувач Identity)
-├── Repositories/    — доступ до даних (абонементи, тренування, клуби, записи й клієнти — EF Core, тренери — поки в пам'яті)
+├── Repositories/    — доступ до даних (абонементи, тренування, клуби, записи, клієнти й тренери — EF Core)
 ├── Services/        — бізнес-логіка (Service Layer) та їхні інтерфейси
 ├── Program.cs       — збирання застосунку й конвеєр middleware
 └── FitnessClub.Api.http — готові запити для перевірки
 ```
 
-Контролери залежать лише від інтерфейсів сервісів (`IMembershipService`, `IWorkoutService`, `IClubService`, `IBookingService`, `IMemberService`, `IAuthService`), сервіси — від інтерфейсів репозиторіїв. Репозиторії будують LINQ-запити (фільтрація, пошук, сортування, `Include` для пов'язаних даних), а EF Core перетворює їх на SQL. Усі операції з базою асинхронні: `ToListAsync`, `FirstOrDefaultAsync`, `AnyAsync`, `SaveChangesAsync`, `ExecuteDeleteAsync`. SQL-запити видно в консолі під час роботи.
+Контролери залежать лише від інтерфейсів сервісів (`IMembershipService`, `IWorkoutService`, `IClubService`, `IBookingService`, `IMemberService`, `ITrainerService`, `IAuthService`), сервіси — від інтерфейсів репозиторіїв. Репозиторії будують LINQ-запити (фільтрація, пошук, сортування, `Include` для пов'язаних даних), а EF Core перетворює їх на SQL. Усі операції з базою асинхронні: `ToListAsync`, `FirstOrDefaultAsync`, `AnyAsync`, `SaveChangesAsync`, `ExecuteDeleteAsync`. SQL-запити видно в консолі під час роботи.
 
 ## Клієнтський вебінтерфейс
 
@@ -586,7 +633,7 @@ FitnessClub.Api/
 
 ```bash
 git clone <посилання-на-репозиторій>
-cd FitnessClub
+cd Project-FitnessClub
 dotnet restore
 dotnet tool install --global dotnet-ef --version 9.*
 dotnet ef database update --project FitnessClub.Api
