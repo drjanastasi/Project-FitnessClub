@@ -15,9 +15,7 @@ public class FitnessClubDbContext : IdentityDbContext<AppUser>
     public DbSet<Club> Clubs => Set<Club>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Member> Members => Set<Member>();
-
-    // TODO (інші учасники):
-    // public DbSet<Trainer> Trainers => Set<Trainer>();
+    public DbSet<Trainer> Trainers => Set<Trainer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -32,13 +32,13 @@ public class WorkoutConfiguration : IEntityTypeConfiguration<Workout>
         builder.Property(w => w.MaxParticipants).IsRequired();
         // Індекс для швидкого пошуку тренувань за днем тижня.
         builder.HasIndex(w => w.DayOfWeek);
-        // ----- Зв'язок з тренером (увімкнути, коли буде сутність Trainer) -----
+        // ----- Зв'язок з тренером -----
         // Один тренер веде багато тренувань (один-до-багатьох).
         // Restrict: не можна видалити тренера, поки в нього є тренування.
-        // builder.HasOne(w => w.Trainer)
-        //     .WithMany(t => t.Workouts)
-        //     .HasForeignKey(w => w.TrainerId)
-        //     .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Trainer>()
+            .WithMany()
+            .HasForeignKey(w => w.TrainerId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasData(
             new Workout { Id = 1, Name = "Йога", Description = "Хатха-йога для розтяжки та розслаблення", TrainerId = 1, ClubId = 1, DayOfWeek = DayOfWeek.Monday, StartTime = new TimeOnly(18, 0), DurationMinutes = 60, Level = DifficultyLevel.Beginner, MaxParticipants = 15 },
             new Workout { Id = 2, Name = "Функціональний тренінг", Description = "Кругове тренування з власною вагою", TrainerId = 2, ClubId = 2, DayOfWeek = DayOfWeek.Tuesday, StartTime = new TimeOnly(19, 0), DurationMinutes = 45, Level = DifficultyLevel.Intermediate, MaxParticipants = 12 },

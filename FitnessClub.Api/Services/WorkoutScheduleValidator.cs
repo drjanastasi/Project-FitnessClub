@@ -21,7 +21,7 @@ public class WorkoutScheduleValidator : IWorkoutScheduleValidator
     }
     public async Task ValidateAsync(Workout workout)
     {
-        if (_trainers.GetById(workout.TrainerId) is null)
+        if (!await _trainers.ExistsAsync(workout.TrainerId))
             throw new BadRequestException($"Тренера з id={workout.TrainerId} не існує.");
         if (!await _clubs.ExistsAsync(workout.ClubId))
             throw new BadRequestException($"Клубу з id={workout.ClubId} не існує.");

@@ -404,6 +404,80 @@ namespace FitnessClub.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FitnessClub.Api.Models.Trainer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Experience")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Specialization")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Trainers", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Email = "melnyk@gmail.com",
+                            Experience = 5,
+                            FirstName = "Олексій",
+                            LastName = "Мельник",
+                            Phone = "+380501234567",
+                            Specialization = "Силові тренування"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Email = "shevchenko@gmail.com",
+                            Experience = 3,
+                            FirstName = "Ірина",
+                            LastName = "Шевченко",
+                            Phone = "+380671234567",
+                            Specialization = "Йога"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Email = "bondarenko@gmail.com",
+                            Experience = 7,
+                            FirstName = "Максим",
+                            LastName = "Бондаренко",
+                            Phone = "+380931234567",
+                            Specialization = "Кардіотренування"
+                        });
+                });
+
             modelBuilder.Entity("FitnessClub.Api.Models.Workout", b =>
                 {
                     b.Property<int>("Id")
@@ -447,6 +521,8 @@ namespace FitnessClub.Api.Migrations
                     b.HasIndex("ClubId");
 
                     b.HasIndex("DayOfWeek");
+
+                    b.HasIndex("TrainerId");
 
                     b.ToTable("Workouts", (string)null);
 
@@ -683,6 +759,12 @@ namespace FitnessClub.Api.Migrations
                     b.HasOne("FitnessClub.Api.Models.Club", "Club")
                         .WithMany()
                         .HasForeignKey("ClubId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FitnessClub.Api.Models.Trainer", null)
+                        .WithMany()
+                        .HasForeignKey("TrainerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
